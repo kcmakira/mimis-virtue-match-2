@@ -143,6 +143,34 @@
     background: #1E3A5F; color: #fff; font-size: 22px; border-radius: 999px; padding: 10px 22px;
     display: none; box-shadow: 0 8px 20px rgba(0,0,0,.25); white-space: nowrap; }
   .toast.show { display: block; }
+
+  /* === Animation upgrade (2026-12-30, approved WWYD pattern) === */
+  @keyframes fw-bob2 { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  .mimi-strip img, .card .mimi-big, .card .mimi-mini, .mimi-end { animation: fw-bob2 3s ease-in-out infinite; }
+  @keyframes fw-pop { 0%{opacity:0;transform:translateY(26px) scale(.94)} 60%{opacity:1;transform:translateY(-4px) scale(1.02)} 100%{opacity:1;transform:translateY(0) scale(1)} }
+  .prompt.fw-in { animation: fw-pop .55s ease both; }
+  .board.fw-deal .mcard { animation: fw-pop .5s ease both; }
+  .board.fw-deal .mcard:nth-child(2){animation-delay:.07s} .board.fw-deal .mcard:nth-child(3){animation-delay:.14s}
+  .board.fw-deal .mcard:nth-child(4){animation-delay:.21s} .board.fw-deal .mcard:nth-child(5){animation-delay:.28s}
+  .board.fw-deal .mcard:nth-child(6){animation-delay:.35s} .board.fw-deal .mcard:nth-child(7){animation-delay:.42s}
+  .board.fw-deal .mcard:nth-child(8){animation-delay:.49s}
+  @keyframes fw-twinkle { 0%,100%{opacity:.35;transform:scale(.8) rotate(-10deg)} 50%{opacity:1;transform:scale(1.25) rotate(12deg)} }
+  .spark { animation: fw-twinkle 1.8s ease-in-out infinite; }
+  .spark.s2 { animation-delay:.9s; }
+  @keyframes fw-happy2 { 0%{transform:scale(1)} 35%{transform:translateY(-34px) scale(1.06) rotate(-2deg)} 65%{transform:translateY(0) scale(.97)} 100%{transform:translateY(0) scale(1)} }
+  .mimi-strip img.cheer { animation: fw-happy2 .8s ease both, fw-bob2 3s ease-in-out .85s infinite; }
+  @keyframes fw-wiggle { 0%,100%{transform:translateX(0) rotate(0)} 25%{transform:translateX(-3px) rotate(-2deg)} 75%{transform:translateX(3px) rotate(2deg)} }
+  .board .mcard.fw-wiggle { animation: fw-wiggle .5s ease-in-out; }
+  .fw-ambient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .fw-ambient span { position:absolute; bottom:-40px; opacity:0; animation:fw-rise linear infinite; }
+  @keyframes fw-rise { 0%{transform:translateY(0) rotate(-8deg);opacity:0} 12%{opacity:.75} 88%{opacity:.6} 100%{transform:translateY(-1350px) rotate(14deg);opacity:0} }
+  .fw-burst { position:absolute; pointer-events:none; z-index:6; font-size:34px; }
+  @keyframes fw-burstfly { 0%{transform:translate(0,0) scale(.6);opacity:1} 100%{transform:translate(var(--dx),var(--dy)) scale(1.25) rotate(var(--rot));opacity:0} }
+  button:focus-visible, a:focus-visible { outline:4px solid #FF9FB2; outline-offset:3px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mimi-strip img,.card .mimi-big,.card .mimi-mini,.mimi-end,.spark,.board.fw-deal .mcard,.board .mcard.fw-wiggle,.prompt.fw-in,.fw-ambient span { animation:none !important; }
+    .fw-ambient { display:none; }
+  }
 </style>
 </head>
 <body data-lang="en">
@@ -550,6 +578,7 @@ function flipCard(idx) {
       matches++;
       setFeedback(t().virtues[a.v].praise);
       cheer();
+      if (window.fwBurst) fwBurst(360, 600, 14);
       renderHud();
       renderBoard();
       if (matches === 4) {
@@ -559,6 +588,8 @@ function flipCard(idx) {
     } else {
       lock = true;
       setFeedback(t().tryHint);
+      var bw=document.getElementById("board").children;
+      [flipped[0],flipped[1]].forEach(function(k){ if(bw[k]) bw[k].classList.add("fw-wiggle"); });
       setTimeout(function () {
         deck[flipped[0]].flipped = false;
         deck[flipped[1]].flipped = false;
@@ -579,6 +610,9 @@ function startGame() {
   document.getElementById("promptTitle").textContent = t().promptTitle;
   document.getElementById("promptLine").textContent = t().promptLine;
   renderBoard();
+  var pr=document.querySelector(".prompt"); pr.classList.remove("fw-in"); void pr.offsetWidth; pr.classList.add("fw-in");
+  var bd=document.getElementById("board"); bd.classList.add("fw-deal");
+  setTimeout(function(){ bd.classList.remove("fw-deal"); }, 1100);
   playBgm();
 }
 function showEnd() {
@@ -586,6 +620,7 @@ function showEnd() {
   document.getElementById("endScore").textContent = t().endScore;
   document.getElementById("endText").textContent = t().endText;
   document.getElementById("endOverlay").classList.remove("hidden");
+  if (window.fwBurst){ fwBurst(180,420,16); setTimeout(function(){fwBurst(540,420,16);},250); setTimeout(function(){fwBurst(360,300,18);},500); }
 }
 document.getElementById("againBtn").addEventListener("click", function () {
   document.getElementById("endOverlay").classList.add("hidden");
@@ -768,6 +803,39 @@ function fallbackCopy(text) {
 document.querySelectorAll("[data-mimi]").forEach(function (im) { im.src = MIMI[im.getAttribute("data-mimi")]; });
 document.querySelectorAll("[data-qr]").forEach(function (im) { im.src = QRS[im.getAttribute("data-qr")]; });
 renderStatic();
+</script>
+
+<script>
+(function(){
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced) {
+    var layer=document.createElement("div"); layer.className="fw-ambient"; layer.setAttribute("aria-hidden","true");
+    var glyphs=["♥","★","♥","★","♥","★"];
+    var colors=["#FF9FB2","#FFC93C","#FFB3C7","#FFD93D","#FF7FA5","#FFE29A"];
+    for (var i=0;i<14;i++){ var sp=document.createElement("span");
+      sp.textContent=glyphs[i%glyphs.length]; sp.style.left=(3+ (i*67)%92)+"%";
+      sp.style.fontSize=(20+(i*13)%26)+"px"; sp.style.color=colors[i%colors.length];
+      sp.style.animationDuration=(9+(i*7)%8)+"s"; sp.style.animationDelay=(-(i*1.7)%12)+"s";
+      layer.appendChild(sp); }
+    document.body.insertBefore(layer, document.body.firstChild);
+  }
+  window.fwBurst=function(x,y,n){
+    if (reduced) return;
+    var glyphs=["♥","★","♥","★","♥"];
+    for (var i=0;i<(n||12);i++){ var el=document.createElement("div"); el.className="fw-burst";
+      el.textContent=glyphs[i%glyphs.length];
+      el.style.left=x+"px"; el.style.top=y+"px";
+      el.style.color=["#FF7FA5","#FFC93C","#FF9FB2","#FFD93D","#FFB3C7"][i%5];
+      var ang=(i/(n||12))*Math.PI*2, dist=110+((i*37)%90);
+      el.style.setProperty("--dx",Math.cos(ang)*dist+"px");
+      el.style.setProperty("--dy",(Math.sin(ang)*dist-70)+"px");
+      el.style.setProperty("--rot",((i*53)%70-35)+"deg");
+      el.style.animation="fw-burstfly 1s ease-out both";
+      document.body.appendChild(el);
+      (function(e){ setTimeout(function(){e.remove();},1050); })(el);
+    }
+  };
+})();
 </script>
 </body>
 </html>
